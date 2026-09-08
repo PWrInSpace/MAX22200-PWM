@@ -131,14 +131,32 @@ void max22200_set_channel_state(uint8_t channel, bool enable) {
     }
     uint32_t status_val;
     esp_err_t err = max22200_read_32bit(MAX22200_ADDR_STATUS, &status_val);
-
-    if(enable) {
-        status_val |= (0x01 << (24 + channel));
+    if (err != ESP_OK) {
+        ESP_LOGE("BLAD", "blad odczytu rejestru status");
+        return;
+    }
+    if(channel %2 != 0 && (status_val >> (8 + (channel/2)*2) & 0x03) != 0) {
+        //zmienia mastera jesli kanaly sa polaczone a operacja jest na slavie
+        if(enable) {
+            status_val |= (0x01 << (23 + channel));
+        } else {
+            status_val &= ~(0x01 << (23 + channel));
+        }
+        ESP_LOGI("INFO","MAX22200: CH%d jest slavem. Zmiana stanu przejeta przez Master CH%d", 
+                 channel, channel - 1);
     } else {
-        status_val &= ~(0x01 << (24 + channel));
+        if(enable) {
+            status_val |= (0x01 << (24 + channel));
+        } else {
+            status_val &= ~(0x01 << (24 + channel));
+        }
     }
 
-    max22200_write_32bit(MAX22200_ADDR_STATUS, status_val);
+    err = max22200_write_32bit(MAX22200_ADDR_STATUS, status_val);
+    if (err != ESP_OK) {
+        ESP_LOGE("BLAD", "blad zapisu do rejestru status");
+        return;
+    }
 }
 //write = 1, read = 0, 8bit = 1, 32bit = 0
 uint8_t build_cmd_byte(bool write_or_read, uint8_t ch_addr, bool spi_size) {
@@ -272,7 +290,7 @@ MAX22200_Channel_flags_t max22200_diagnose_channel(uint8_t channel) {
     }
     MAX22200_Channel_flags_t flags = get_channel_fault_flags(channel, fault_val);
 
-    ESP_LOGE("FLAG CHECK", "Flags for channel %ld", channel - 1);
+    ESP_LOGI("FLAG CHECK", "Flags for channel %ld", channel - 1);
 
     if(flags.ocp) {
         ESP_LOGW("WARNING", "OCP FLAG, Overcurrent Protection");
