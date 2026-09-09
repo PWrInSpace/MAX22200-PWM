@@ -19,7 +19,15 @@ esp_err_t max22200_write_32bit(uint8_t channel, uint32_t val) {
     }
 
     uint8_t cmd = build_cmd_byte(true, channel, false);
+    /*
+    //big endian
     uint8_t data[4] = { (val >> 24) & 0xFF, (val >> 16) & 0xFF, (val >> 8) & 0xFF, val & 0xFF };
+    */
+
+    
+    //little endian
+    uint8_t data[4] = { val & 0xFF, (val >> 8) & 0xFF, (val >> 16) & 0xFF, (val >> 24) & 0xFF };
+
 
     esp_err_t ret = max22200_write_command(cmd);
     if(ret != ESP_OK) {
@@ -54,13 +62,15 @@ esp_err_t max22200_read_32bit(uint8_t channel, uint32_t *output) {
         return ret;
     }
 
+
+    esp_rom_delay_us(10);
     gpio_set_level(PIN_CMD, 0);
     gpio_set_level(PIN_CS, 0);
     spi_transaction_t t2 = { .length = 32, .rx_buffer = rx };
     ret = spi_device_polling_transmit(spi_handle, &t2);
     gpio_set_level(PIN_CS, 1);
 
-    *output = ((rx[0] << 24) & 0xFF) | ((rx[1] << 16) & 0xFF) | ((rx[2] << 8) & 0xFF) | (rx[3] & 0xFF);
+    *output = ((rx[0] & 0xFF) << 24) | ((rx[1] & 0xFF) << 16) | ((rx[2] & 0xFF) << 8) | (rx[3] & 0xFF);
 
     xSemaphoreGive(mutex);
     return ret;
@@ -112,6 +122,8 @@ esp_err_t max22200_read_8bit(uint8_t channel, uint8_t *output) {
         return ret;
     }
 
+
+    esp_rom_delay_us(10);
     gpio_set_level(PIN_CMD, 0);
     gpio_set_level(PIN_CS, 0);
     spi_transaction_t t2 = { .length = 8, .rx_buffer = rx };
