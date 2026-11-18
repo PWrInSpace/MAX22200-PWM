@@ -19,14 +19,15 @@ esp_err_t max22200_write_32bit(uint8_t channel, uint32_t val) {
     }
 
     uint8_t cmd = build_cmd_byte(true, channel, false);
-    /*
+    
     //big endian
     uint8_t data[4] = { (val >> 24) & 0xFF, (val >> 16) & 0xFF, (val >> 8) & 0xFF, val & 0xFF };
-    */
+    
 
     
     //little endian
-    uint8_t data[4] = { val & 0xFF, (val >> 8) & 0xFF, (val >> 16) & 0xFF, (val >> 24) & 0xFF };
+    //uint8_t data[4] = { val & 0xFF, (val >> 8) & 0xFF, (val >> 16) & 0xFF, (val >> 24) & 0xFF };
+    
 
 
     esp_err_t ret = max22200_write_command(cmd);
@@ -35,6 +36,7 @@ esp_err_t max22200_write_32bit(uint8_t channel, uint32_t val) {
         return ret;
     }
 
+    esp_rom_delay_us(10);
     gpio_set_level(PIN_CMD, 0);
     gpio_set_level(PIN_CS, 0);
     spi_transaction_t t2 = { .length = 32, .tx_buffer = data };
@@ -177,10 +179,12 @@ uint8_t build_cmd_byte(bool write_or_read, uint8_t ch_addr, bool spi_size) {
 
 esp_err_t max22200_write_command(uint8_t cmd_byte) {
     gpio_set_level(PIN_CMD, 1);
+    esp_rom_delay_us(10);
     gpio_set_level(PIN_CS, 0);
     spi_transaction_t t = { .length = 8, .tx_buffer = &cmd_byte, .rx_buffer = NULL};
     esp_err_t ret = spi_device_polling_transmit(spi_handle, &t);
     gpio_set_level(PIN_CS, 1);
+    esp_rom_delay_us(10);
     gpio_set_level(PIN_CMD, 0);
     return ret;
 }

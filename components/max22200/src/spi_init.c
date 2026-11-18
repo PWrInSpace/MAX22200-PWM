@@ -20,6 +20,7 @@ esp_err_t max22200_init_hardware(void) {
     };
     esp_err_t ret = gpio_config(&io_conf);
     if(ret != ESP_OK) {
+        ESP_LOGE("BLAD", "blad gpio");
         return ret;
     }
 
@@ -33,17 +34,19 @@ esp_err_t max22200_init_hardware(void) {
     };
     ret = spi_bus_initialize(SPI3_HOST, &bus_cfg, SPI_DMA_DISABLED);
     if(ret != ESP_OK) {
+        ESP_LOGE("BLAD", "blad inicjalizacji spi");
         return ret;
     }
 
     spi_device_interface_config_t dev_cfg = {
-        .clock_speed_hz = 2000000,
+        .clock_speed_hz = 200000,
         .mode = 0, 
         .spics_io_num = -1, // CS sterujemy ręcznie
         .queue_size = 1
     };
     ret = spi_bus_add_device(SPI3_HOST, &dev_cfg, &spi_handle);
     if(ret != ESP_OK) {
+        ESP_LOGE("BLAD", "blad spi");
         return ret;
     }
 
@@ -61,13 +64,17 @@ esp_err_t max22200_init_procedure(void) {
     uint32_t status_val;
     esp_err_t ret = max22200_read_32bit(MAX22200_ADDR_STATUS, &status_val);
     if(ret != ESP_OK) {
+        ESP_LOGE("BLAD", "blad odczytu statusu");
         return ret;
     }
 
     if(status_val == 0x00000000 || status_val == 0xFFFFFFFF) {
+        ESP_LOGE("BLAD", "niepoprawna wartosc statusu: %ld", status_val);
         return ESP_ERR_INVALID_STATE;
     }
-    
+
+    ESP_LOGI("INFO", "wartosc statusu: %ld", status_val);
+
     MAX22200_board_config_t channel_mode_setup;
     channel_mode_setup.pair_01 = PAIR_MODE_INDEPENDENT;
     channel_mode_setup.pair_23 = PAIR_MODE_INDEPENDENT;
@@ -78,6 +85,7 @@ esp_err_t max22200_init_procedure(void) {
     status_val = MAX22200_STATUS_ACTIVE;
     ret = max22200_write_32bit(MAX22200_ADDR_STATUS, status_val);
     if(ret != ESP_OK) {
+        ESP_LOGE("BLAD", "blad zapisu do status");
         return ret;
     }
 
@@ -94,6 +102,7 @@ esp_err_t max22200_init_procedure(void) {
 
     ret = max22200_read_32bit(MAX22200_ADDR_STATUS, &status_val);
     if(ret != ESP_OK) {
+        ESP_LOGE("BLAD", "blad odczytu statusu");
         return ret;
     }
     uint8_t last_cmd_status_byte = status_val & 0xFF;
@@ -116,8 +125,12 @@ esp_err_t channel_setup(uint8_t channel, bool hfs, uint8_t hold, bool trig_spi, 
     uint32_t setup_val = (MAX22200_HFS_MASK & hfs) << MAX22200_HFS_POS | (MAX22200_HOLD_MASK & hold) << MAX22200_HOLD_POS | (MAX22200_TRGNSP_IO_MASK & trig_spi) << MAX22200_TRGNSP_IO_POS | (MAX22200_HIT_MASK & hit) << MAX22200_HIT_POS | (MAX22200_HIT_T_MASK & hit_time) << MAX22200_HIT_T_POS | (MAX22200_VDRNCDR_MASK & current_or_voltage) << MAX22200_VDRNCDR_POS | (MAX22200_HSNLS_MASK & high_or_low_side) << MAX22200_HSNLS_POS | (MAX22200_FREQ_CFG_MASK & frequency) << MAX22200_FREQ_CFG_POS | (MAX22200_SRC_MASK & src_enable) << MAX22200_SRC_POS | (MAX22200_OL_EN_MASK & ol_enable) << MAX22200_OL_EN_POS | (MAX22200_DPM_EN_MASK & dpm_enable) << MAX22200_DPM_EN_POS | (MAX22200_HHF_EN_MASK & hhf_enable) << MAX22200_HHF_EN_POS;
 
     esp_err_t ret = max22200_write_32bit(channel, setup_val);
-    if(ret != ESP_OK) {
-        ESP_LOGE("BLAD", "kanal %ld nie zostal ustawiony poprawnie", channel);
+    ESP_LOGI("TEST", "wpisano wartość: 0x%X", setup_val);
+    uint32_t read_value;
+    max22200_read_32bit(channel, &read_value);
+    ESP_LOGI("TEST", "wartosc odczytana: 0x%X", read_value);
+    if(ret != ESP_OK || setup_val != read_value) {
+        ESP_LOGE("BLAD", "kanal %u nie zostal ustawiony poprawnie", channel);
         return ret;
     }
 
@@ -140,10 +153,12 @@ void max22200_test_channel(uint8_t channel, uint8_t number_of_tests) {
     for(uint8_t test = 0; test < number_of_tests; ++test) {
         test_pattern = esp_random();
         max22200_write_32bit(channel, test_pattern);
+        ESP_LOGI("TEST", "wartosc wpisana: 0x%X", test_pattern);
         max22200_read_32bit(channel, &read_value);
+        ESP_LOGI("TEST", "wartosc odczytana: 0x%X", read_value);
         if(test_pattern == read_value) {
             succesful_tests++;
         }
     }
-    ESP_LOGE("TEST", "kanal %ld wykonal %ld/%ld testow poprawnie", channel, succesful_tests, number_of_tests);
+    ESP_LOGE("TEST", "kanal %u wykonal %u/%u testow poprawnie", channel, succesful_tests, number_of_tests);
 }
