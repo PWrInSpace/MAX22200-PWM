@@ -9,7 +9,7 @@
 
 //piny, dopasować przed uruchomieniem
 #define PIN_MISO   19
-#define PIN_MOSI   23
+#define PIN_MOSI   22
 #define PIN_CLK    18
 #define PIN_CS     5
 #define PIN_CMD    4

@@ -26,7 +26,7 @@ esp_err_t max22200_init_hardware(void) {
 
     gpio_set_level(PIN_CS, 1);     
     gpio_set_level(PIN_CMD, 0);    
-    gpio_set_level(PIN_ENABLE, 0);
+    gpio_set_level(PIN_ENABLE, 1);
     //SPI
     spi_bus_config_t bus_cfg = {
         .mosi_io_num = PIN_MOSI, .miso_io_num = PIN_MISO, .sclk_io_num = PIN_CLK,
@@ -39,7 +39,7 @@ esp_err_t max22200_init_hardware(void) {
     }
 
     spi_device_interface_config_t dev_cfg = {
-        .clock_speed_hz = 200000,
+        .clock_speed_hz = 2000000,
         .mode = 0, 
         .spics_io_num = -1, // CS sterujemy ręcznie
         .queue_size = 1
@@ -59,7 +59,7 @@ esp_err_t max22200_init_hardware(void) {
 }
 
 esp_err_t max22200_init_procedure(void) {
-    gpio_set_level(PIN_ENABLE, 1);
+    /*gpio_set_level(PIN_ENABLE, 1);
     usleep(500);
     uint32_t status_val;
     esp_err_t ret = max22200_read_32bit(MAX22200_ADDR_STATUS, &status_val);
@@ -73,7 +73,38 @@ esp_err_t max22200_init_procedure(void) {
         return ESP_ERR_INVALID_STATE;
     }
 
-    ESP_LOGI("INFO", "wartosc statusu: %ld", status_val);
+    ESP_LOGI("INFO", "wartosc statusu: %ld", status_val);*/
+    
+    vTaskDelay(pdMS_TO_TICKS(10));
+    //test status
+    uint32_t status_val;
+    esp_err_t ret = max22200_read_32bit(MAX22200_ADDR_STATUS, &status_val);
+    if(ret != ESP_OK) {
+        ESP_LOGE("BLAD", "blad odczytu statusu");
+        return ret;
+    }
+    ESP_LOGI("ODCZYT","Odczytany STATUS: 0x%08lX\n", status_val);
+
+    if (status_val == 0x00000000 || status_val == 0xFFFFFFFF) {
+        ESP_LOGE("BLAD","STATUS niepoprawny. Sprawdź kable i zasilanie!\n");
+        return ESP_ERR_INVALID_STATE;
+    }
+    ESP_LOGI("OK","Rejestr STATUS odpowiedzial.\n");
+
+
+        // 3. Wybudzenie układu: ustawienie bitu ACTIVE = 1 (zachowując domyślną maskę M_COMF)
+    uint32_t active_cfg = (MAX22200_MASK_COMF << MAX22200_STATUS_M_POS) | MAX22200_STATUS_ACTIVE;
+    max22200_write_32bit(MAX22200_ADDR_STATUS, active_cfg);
+
+    max22200_read_32bit(MAX22200_ADDR_STATUS, &status_val);
+    ESP_LOGI("STATUS", "Po aktywacji: 0x%08lX", status_val); // Powinno być 0x00040001
+
+    // 2. Drugi odczyt — sprawdzamy, czy UVM zniknęło (czy VM >= 4.5V jest podłączone)
+    max22200_read_32bit(MAX22200_ADDR_STATUS, &status_val);
+    if (status_val & MAX22200_STATUS_UVM) {
+        ESP_LOGE("BLAD", "UVM aktywne (STATUS=0x%08lX) - brak zasilania VM (4.5V-36V)!", status_val);
+        return ESP_ERR_INVALID_STATE;
+    }
 
     MAX22200_board_config_t channel_mode_setup;
     channel_mode_setup.pair_01 = PAIR_MODE_INDEPENDENT;
@@ -90,13 +121,13 @@ esp_err_t max22200_init_procedure(void) {
     }
 
     //ustawic sensowne wartosci, takie jakie beda potrzebne
-    channel_setup(MAX22200_ADDR_CH0, 1, 127, 1, 127, 255, 1, 0, 3, 1, 1, 0, 0);
-    channel_setup(MAX22200_ADDR_CH1, 1, 127, 1, 127, 255, 1, 0, 3, 1, 1, 0, 0);
-    channel_setup(MAX22200_ADDR_CH2, 1, 127, 1, 127, 255, 1, 0, 3, 1, 1, 0, 0);
-    channel_setup(MAX22200_ADDR_CH3, 1, 127, 1, 127, 255, 1, 0, 3, 1, 1, 0, 0);
-    channel_setup(MAX22200_ADDR_CH4, 1, 127, 1, 127, 255, 1, 0, 3, 1, 1, 0, 0);
-    channel_setup(MAX22200_ADDR_CH5, 1, 127, 1, 127, 255, 1, 0, 3, 1, 1, 0, 0);
-    channel_setup(MAX22200_ADDR_CH6, 1, 127, 1, 127, 255, 1, 0, 3, 1, 1, 0, 0);
+    channel_setup(MAX22200_ADDR_CH0, 0, 7, 1, 127, 255, 1, 0, 3, 1, 1, 0, 0);
+    channel_setup(MAX22200_ADDR_CH1, 1, 7, 1, 117, 255, 1, 0, 3, 1, 1, 0, 0);
+    channel_setup(MAX22200_ADDR_CH2, 0, 127, 1, 127, 255, 1, 0, 3, 1, 1, 0, 0);
+    channel_setup(MAX22200_ADDR_CH3, 1, 12, 1, 127, 255, 1, 0, 3, 1, 1, 0, 0);
+    channel_setup(MAX22200_ADDR_CH4, 0, 127, 1, 127, 255, 1, 0, 3, 1, 1, 0, 0);
+    channel_setup(MAX22200_ADDR_CH5, 1, 17, 1, 127, 255, 1, 0, 3, 1, 1, 0, 0);
+    channel_setup(MAX22200_ADDR_CH6, 0, 127, 1, 127, 255, 1, 0, 3, 1, 1, 0, 0);
     channel_setup(MAX22200_ADDR_CH7, 1, 127, 1, 127, 255, 1, 0, 3, 1, 1, 0, 0);
 
 
@@ -153,12 +184,14 @@ void max22200_test_channel(uint8_t channel, uint8_t number_of_tests) {
     for(uint8_t test = 0; test < number_of_tests; ++test) {
         test_pattern = esp_random();
         max22200_write_32bit(channel, test_pattern);
+        esp_rom_delay_us(10);
         ESP_LOGI("TEST", "wartosc wpisana: 0x%X", test_pattern);
         max22200_read_32bit(channel, &read_value);
+        esp_rom_delay_us(10);
         ESP_LOGI("TEST", "wartosc odczytana: 0x%X", read_value);
         if(test_pattern == read_value) {
             succesful_tests++;
         }
     }
-    ESP_LOGE("TEST", "kanal %u wykonal %u/%u testow poprawnie", channel, succesful_tests, number_of_tests);
+    ESP_LOGE("TEST", "kanal %u wykonal %u/%u testow poprawnie", channel-1, succesful_tests, number_of_tests);
 }

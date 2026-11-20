@@ -21,12 +21,12 @@ esp_err_t max22200_write_32bit(uint8_t channel, uint32_t val) {
     uint8_t cmd = build_cmd_byte(true, channel, false);
     
     //big endian
-    uint8_t data[4] = { (val >> 24) & 0xFF, (val >> 16) & 0xFF, (val >> 8) & 0xFF, val & 0xFF };
+    //uint8_t data[4] = { (val >> 24) & 0xFF, (val >> 16) & 0xFF, (val >> 8) & 0xFF, val & 0xFF };
     
 
     
     //little endian
-    //uint8_t data[4] = { val & 0xFF, (val >> 8) & 0xFF, (val >> 16) & 0xFF, (val >> 24) & 0xFF };
+    uint8_t data[4] = { val & 0xFF, (val >> 8) & 0xFF, (val >> 16) & 0xFF, (val >> 24) & 0xFF };
     
 
 
