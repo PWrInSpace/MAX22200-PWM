@@ -121,14 +121,40 @@ esp_err_t max22200_init_procedure(void) {
     }
 
     //ustawic sensowne wartosci, takie jakie beda potrzebne
-    channel_setup(MAX22200_ADDR_CH0, 0, 7, 1, 127, 255, 1, 0, 3, 1, 1, 0, 0);
-    channel_setup(MAX22200_ADDR_CH1, 1, 7, 1, 117, 255, 1, 0, 3, 1, 1, 0, 0);
-    channel_setup(MAX22200_ADDR_CH2, 0, 127, 1, 127, 255, 1, 0, 3, 1, 1, 0, 0);
-    channel_setup(MAX22200_ADDR_CH3, 1, 12, 1, 127, 255, 1, 0, 3, 1, 1, 0, 0);
-    channel_setup(MAX22200_ADDR_CH4, 0, 127, 1, 127, 255, 1, 0, 3, 1, 1, 0, 0);
-    channel_setup(MAX22200_ADDR_CH5, 1, 17, 1, 127, 255, 1, 0, 3, 1, 1, 0, 0);
-    channel_setup(MAX22200_ADDR_CH6, 0, 127, 1, 127, 255, 1, 0, 3, 1, 1, 0, 0);
-    channel_setup(MAX22200_ADDR_CH7, 1, 127, 1, 127, 255, 1, 0, 3, 1, 1, 0, 0);
+    ret = channel_setup(MAX22200_ADDR_CH0, 0, 7, 1, 127, 255, 1, 0, 3, 1, 0, 0, 0);
+    if(ret != ESP_OK) {
+        return ret;
+    }
+    ret = channel_setup(MAX22200_ADDR_CH1, 0, 0, 0, 127, 255, 0, 0, 0, 1, 1, 0, 0);
+    if(ret != ESP_OK) {
+        return ret;
+    }
+    ret = channel_setup(MAX22200_ADDR_CH2, 0, 127, 1, 127, 255, 1, 0, 3, 1, 0, 0, 0);
+    if(ret != ESP_OK) {
+        return ret;
+    }
+    ret = channel_setup(MAX22200_ADDR_CH3, 1, 12, 1, 127, 255, 1, 0, 3, 1, 0, 0, 0);
+    if(ret != ESP_OK) {
+        return ret;
+    }
+    ret = channel_setup(MAX22200_ADDR_CH4, 0, 127, 1, 127, 255, 1, 0, 3, 1, 0, 0, 0);
+    if(ret != ESP_OK) {
+        return ret;
+    }
+    ret = channel_setup(MAX22200_ADDR_CH5, 1, 17, 1, 127, 255, 1, 0, 3, 1, 0, 0, 0);
+    if(ret != ESP_OK) {
+        return ret;
+    }
+    ret = channel_setup(MAX22200_ADDR_CH6, 0, 127, 1, 127, 255, 1, 0, 3, 1, 0, 0, 0);
+    if(ret != ESP_OK) {
+        return ret;
+    }
+    ret = channel_setup(MAX22200_ADDR_CH7, 1, 127, 1, 127, 255, 1, 0, 3, 1, 0, 0, 0);
+    if(ret != ESP_OK) {
+        return ret;
+    }
+
+
 
 
     ret = max22200_read_32bit(MAX22200_ADDR_STATUS, &status_val);
@@ -144,7 +170,7 @@ esp_err_t max22200_init_procedure(void) {
         return ESP_ERR_INVALID_STATE;
     }
 
-    ESP_LOGE("MAX22200 OK", "Inicjalizacja zakończona SUKCESEM! Uklad jest gotowy.\n");
+    ESP_LOGI("MAX22200 OK", "Inicjalizacja zakończona SUKCESEM! Uklad jest gotowy.\n");
     return ret;
 
 }
@@ -162,7 +188,7 @@ esp_err_t channel_setup(uint8_t channel, bool hfs, uint8_t hold, bool trig_spi, 
     ESP_LOGI("TEST", "wartosc odczytana: 0x%X", read_value);
     if(ret != ESP_OK || setup_val != read_value) {
         ESP_LOGE("BLAD", "kanal %u nie zostal ustawiony poprawnie", channel);
-        return ret;
+        return ESP_ERR_INVALID_STATE;
     }
 
     return ret;
@@ -176,7 +202,7 @@ static void status_channel_mode_setup(uint32_t *status_val, MAX22200_board_confi
 }
 
 
-void max22200_test_channel(uint8_t channel, uint8_t number_of_tests) {
+esp_err_t max22200_test_channel(uint8_t channel, uint8_t number_of_tests) {
     uint32_t test_pattern;
     uint32_t read_value;
     uint8_t succesful_tests = 0;
@@ -193,5 +219,9 @@ void max22200_test_channel(uint8_t channel, uint8_t number_of_tests) {
             succesful_tests++;
         }
     }
-    ESP_LOGE("TEST", "kanal %u wykonal %u/%u testow poprawnie", channel-1, succesful_tests, number_of_tests);
+    ESP_LOGI("TEST", "kanal %u wykonal %u/%u testow poprawnie", channel-1, succesful_tests, number_of_tests);
+    if (succesful_tests != number_of_tests) {
+        return ESP_FAIL;
+    }
+    return ESP_OK;
 }

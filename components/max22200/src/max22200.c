@@ -138,16 +138,16 @@ esp_err_t max22200_read_8bit(uint8_t channel, uint8_t *output) {
     return ret;
 }
 
-void max22200_set_channel_state(uint8_t channel, bool enable) {
+esp_err_t max22200_set_channel_state(uint8_t channel, bool enable) {
     if (channel > 7) {
         ESP_LOGE("BLAD", "niepoprawny kanal");
-        return;
+        return ESP_ERR_INVALID_ARG;
     }
     uint32_t status_val;
     esp_err_t err = max22200_read_32bit(MAX22200_ADDR_STATUS, &status_val);
     if (err != ESP_OK) {
         ESP_LOGE("BLAD", "blad odczytu rejestru status");
-        return;
+        return err;
     }
     if(channel %2 != 0 && (status_val >> (8 + (channel/2)*2) & 0x03) != 0) {
         //zmienia mastera jesli kanaly sa polaczone a operacja jest na slavie
@@ -160,17 +160,18 @@ void max22200_set_channel_state(uint8_t channel, bool enable) {
                  channel, channel - 1);
     } else {
         if(enable) {
-            status_val |= (0x01 << (24 + channel));
+            status_val |= (0x01 << (23 + channel));
         } else {
-            status_val &= ~(0x01 << (24 + channel));
+            status_val &= ~(0x01 << (23 + channel));
         }
     }
 
     err = max22200_write_32bit(MAX22200_ADDR_STATUS, status_val);
     if (err != ESP_OK) {
         ESP_LOGE("BLAD", "blad zapisu do rejestru status");
-        return;
+        return err;
     }
+    return ESP_OK;
 }
 //write = 1, read = 0, 8bit = 1, 32bit = 0
 uint8_t build_cmd_byte(bool write_or_read, uint8_t ch_addr, bool spi_size) {
@@ -195,6 +196,14 @@ esp_err_t max22200_change_channel_settings(uint8_t channel, uint8_t hit, uint8_t
     if(ret != ESP_OK) {
         return ret;
     }
+
+    channel_value &= ~((MAX22200_HIT_MASK & hit) << MAX22200_HIT_POS);
+    channel_value &= ~((MAX22200_HIT_T_MASK & hit_time) << MAX22200_HIT_T_POS);
+    channel_value &= ~((MAX22200_HOLD_MASK & hold) << MAX22200_HOLD_POS);
+    channel_value &= ~((MAX22200_FREQ_CFG_MASK & frequency) << MAX22200_FREQ_CFG_POS);
+    channel_value &= ~((MAX22200_VDRNCDR_MASK & current_or_voltage) << MAX22200_VDRNCDR_POS);
+    channel_value &= ~((MAX22200_HSNLS_MASK & high_or_low_side) << MAX22200_HSNLS_POS);
+
 
     channel_value |= (MAX22200_HIT_MASK & hit) << MAX22200_HIT_POS;
     channel_value |= (MAX22200_HIT_T_MASK & hit_time) << MAX22200_HIT_T_POS;
