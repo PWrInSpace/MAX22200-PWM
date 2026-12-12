@@ -6,6 +6,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "driver/gpio.h"
+#include "max22200_regs.h"
 
 //piny, dopasować przed uruchomieniem
 #define PIN_MISO   19
@@ -14,6 +15,28 @@
 #define PIN_CS     5
 #define PIN_CMD    4
 #define PIN_ENABLE 2
+
+//Definicje w pliku max22200.h
+//Niewymienione kanały automatycznie dostają typ MAX22200_VALVE_NONE.
+static const max22200_ch_cfg_t s_board_valves[MAX22200_CH_MAX] = {
+    [MAX22200_CH1] = {
+        .type         = MAX22200_VALVE_NC,
+        .side_mode = MAX22200_SIDE_LOW,
+        .drive_mode = MAX22200_DRIVE_CDR,
+        .freq = MAX22200_FREQ_DIV_4,
+        .hit_percent  = 100,
+        .hold_percent = 45,
+        .hit_time_ms  = 80,
+    },
+    /* Przykład dla zaworu normalnie otwartego (NO) na CH2:
+    [MAX22200_CH2] = {
+        .type         = MAX22200_VALVE_NO,
+        .hit_percent  = 100,
+        .hold_percent = 45,
+        .hit_time_ms  = 80,
+    },
+    */
+};
 
 extern spi_device_handle_t spi_handle;
 extern SemaphoreHandle_t mutex;

@@ -293,10 +293,10 @@ static MAX22200_Channel_flags_t get_channel_fault_flags(uint8_t channel, uint32_
     }
 
     MAX22200_Channel_flags_t flags = {
-        .ocp = (fault_val >> (channel + 24)) & 0x01,
-        .hhf = (fault_val >> (channel + 16)) & 0x01,  
-        .olf = (fault_val >> (channel + 8)) & 0x01,
-        .dpm = (fault_val >> channel) & 0x01,
+        .ocp = (fault_val >> (channel + MAX22200_OCP_POS - MAX22200_ADDR_CH0)) & 0x01,
+        .hhf = (fault_val >> (channel + MAX22200_HHF_POS - MAX22200_ADDR_CH0)) & 0x01,  
+        .olf = (fault_val >> (channel + MAX22200_OLF_POS - MAX22200_ADDR_CH0)) & 0x01,
+        .dpm = (fault_val >> (channel - MAX22200_ADDR_CH0)) & 0x01,
     };
 
     return flags;

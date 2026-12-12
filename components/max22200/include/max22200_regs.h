@@ -167,4 +167,62 @@
 #define MAX22200_DPM_IPTH_POS       0
 #define MAX22200_DPM_IPTH_MASK      0x0F
 
+/* Jednolita numeracja kanałów 0..7 */
+typedef enum {
+    MAX22200_CH0 = 0,
+    MAX22200_CH1,
+    MAX22200_CH2,
+    MAX22200_CH3,
+    MAX22200_CH4,
+    MAX22200_CH5,
+    MAX22200_CH6,
+    MAX22200_CH7,
+    MAX22200_CH_MAX
+} max22200_ch_t;
+
+typedef enum {
+    MAX22200_EMPTY = 0, //Nic nie jest podłączone
+    MAX22200_VALVE_NC = 1, //Zawór normalnie zamknięty (prąd otwiera)
+    MAX22200_VALVA_NO = 2 //Zawór normalnie otwarty (prąd zamyka)
+} max22200_valve_type_t;
+
+/* Tryb regulacji */
+typedef enum {
+    MAX22200_DRIVE_CDR = 0,  /* Regulacja prądowa (zalecana dla cewek) */
+    MAX22200_DRIVE_VDR = 1   /* Regulacja napięciowa (PWM) */
+} max22200_drive_mode_t;
+
+/* Konfiguracja wyjścia */
+typedef enum {
+    MAX22200_SIDE_LOW  = 0,  /* Cewka między VM a OUTx */
+    MAX22200_SIDE_HIGH = 1   /* Cewka między OUTx a GND (tylko w trybie VDR) */
+} max22200_side_mode_t;
+
+typedef enum { //FreqMain = 100kHz lub 80kHz
+    MAX22200_FREQ_DIV_4  = 0, /* FreqMain / 4 */
+    MAX22200_FREQ_DIV_3  = 1, /* FreqMain / 3 */
+    MAX22200_FREQ_DIV_2  = 2, /* FreqMain / 2 */
+    MAX22200_FREQ_DIV_1 = 3  /* FreqMain */
+} max22200_freq_t;
+
+/* Konfiguracja pojedynczego kanału (pola domyślne 0 dają bezpieczne ustawienia startowe) */
+typedef struct {
+    max22200_valve_type_t type;
+    max22200_drive_mode_t drive_mode;
+    max22200_side_mode_t  side_mode;
+    max22200_freq_t       freq;
+
+    uint8_t  hit_percent;      /* Prąd/wypełnienie startowe: 0..100% */
+    uint8_t  hold_percent;     /* Prąd/wypełnienie podtrzymania: 0..100% */
+    uint16_t hit_time_ms;      /* Czas fazy HIT w ms (ignorowane gdy continuous_hit = true) */
+
+    bool continuous_hit;       /* true = ciągły HIT (HIT_T = 255) */
+    bool half_full_scale;      /* true = zakres 0.5 x IFS (HFS = 1) */
+    bool disable_src;          /* false = łagodzenie zboczy włączone (zalecane) */
+    bool disable_ol;           /* false = detekcja otwartego obwodu włączona dla NC/NO */
+    bool enable_dpm;           /* true = detekcja ruchu rdzenia (wymaga kalibracji CFG_DPM) */
+    bool enable_hhf;           /* true = kontrola osiągnięcia prądu HIT */
+} max22200_ch_cfg_t;
+
+
 #endif //MAX22200_REGS_H
