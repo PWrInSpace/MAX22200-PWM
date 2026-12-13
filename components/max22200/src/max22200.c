@@ -138,7 +138,8 @@ esp_err_t max22200_read_8bit(uint8_t channel, uint8_t *output) {
     return ret;
 }
 
-esp_err_t max22200_set_channel_state(uint8_t channel, bool enable) {
+esp_err_t max22200_set_channel_state(uint8_t channel_addr, bool enable) {
+    uint8_t channel = channel_addr - MAX22200_ADDR_CH0;
     if (channel > 7) {
         ESP_LOGE("BLAD", "niepoprawny kanal");
         return ESP_ERR_INVALID_ARG;
@@ -149,7 +150,7 @@ esp_err_t max22200_set_channel_state(uint8_t channel, bool enable) {
         ESP_LOGE("BLAD", "blad odczytu rejestru status");
         return err;
     }
-    if(channel %2 != 0 && (status_val >> (8 + (channel/2)*2) & 0x03) != 0) {
+    if(channel %2 != 0 && ((status_val >> (8 + (channel / 2) * 2)) & 0x03) == 0x01) {
         //zmienia mastera jesli kanaly sa polaczone a operacja jest na slavie
         if(enable) {
             status_val |= (0x01 << (23 + channel));
@@ -160,9 +161,9 @@ esp_err_t max22200_set_channel_state(uint8_t channel, bool enable) {
                  channel, channel - 1);
     } else {
         if(enable) {
-            status_val |= (0x01 << (23 + channel));
+            status_val |= (0x01 << (24 + channel));
         } else {
-            status_val &= ~(0x01 << (23 + channel));
+            status_val &= ~(0x01 << (24 + channel));
         }
     }
 
@@ -373,3 +374,51 @@ MAX22200_Fault_flags_t max22200_get_all_fault_flags() {
 
     return flags;
 }
+
+esp_err_t max2200_open_channel(uint8_t channel_addr) {    
+    if(channel_addr > MAX22200_ADDR_CH7 || channel_addr < MAX22200_ADDR_CH0) {
+        ESP_LOGE("BLAD", "bledny kanal");
+        return ESP_ERR_INVALID_ARG;
+    }
+    uint8_t channel = channel_addr - MAX22200_ADDR_CH0;
+    uint32_t status_val;
+    esp_err_t err = max22200_read_32bit(MAX22200_ADDR_STATUS, &status_val);
+    if (err != ESP_OK) {
+        ESP_LOGE("BLAD", "blad odczytu rejestru status");
+        return err;
+    }
+    if(channel %2 == 1 && ((status_val >> (8 + (channel / 2) * 2)) & 0x03) == 0x01) {
+        channel--;
+        ESP_LOGI("INFO", "operacja wykonana na slavie, przekierowanie na mastera");
+    }
+    if(s_board_valves[channel + MAX22200_ADDR_CH0].type == MAX22200_EMPTY) {
+        ESP_LOGE("BLAD", "kanał %u jest pusty, włączenie nie będzie wykonane", channel);
+        return ESP_ERR_INVALID_STATE;
+    }
+    return max22200_set_channel_state(channel + MAX22200_ADDR_CH0, s_board_valves[channel + MAX22200_ADDR_CH0].type%2);
+}
+
+esp_err_t max2200_close_channel(uint8_t channel_addr) {
+    if(channel_addr > MAX22200_ADDR_CH7 || channel_addr < MAX22200_ADDR_CH0) {
+        ESP_LOGE("BLAD", "bledny kanal");
+        return ESP_ERR_INVALID_ARG;
+    }
+    uint8_t channel = channel_addr - MAX22200_ADDR_CH0;
+    uint32_t status_val;
+    esp_err_t err = max22200_read_32bit(MAX22200_ADDR_STATUS, &status_val);
+    if (err != ESP_OK) {
+        ESP_LOGE("BLAD", "blad odczytu rejestru status");
+        return err;
+    }
+    if(channel %2 == 1 && ((status_val >> (8 + (channel / 2) * 2)) & 0x03) == 0x01) {
+        channel--;
+        ESP_LOGI("INFO", "operacja wykonana na slavie, przekierowanie na mastera");
+    }
+    if(s_board_valves[channel + MAX22200_ADDR_CH0].type == MAX22200_EMPTY) {
+        ESP_LOGE("BLAD", "kanał %u jest pusty, wyłączenie nie będzie wykonane", channel);
+        return ESP_ERR_INVALID_STATE;
+    }
+    return max22200_set_channel_state(channel + MAX22200_ADDR_CH0, !(s_board_valves[channel + MAX22200_ADDR_CH0].type%2));
+}
+
+

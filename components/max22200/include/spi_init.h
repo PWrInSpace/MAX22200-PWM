@@ -19,6 +19,7 @@
 
 //Definicje w pliku max22200_regs.h
 //Niewymienione kanały automatycznie dostają typ MAX22200_VALVE_NONE.
+//Kanały pracujące równolegle kontrolowane przez ustawienia MASTERA (kanał 0 w parze 01 itd.)
 #define BOARD_VALVES_INIT { \
     [MAX22200_ADDR_CH1] = { \
         .type         = MAX22200_VALVE_NC, \
@@ -39,6 +40,13 @@
         .hit_time_ms  = 80,
     },
     */
+
+#define CHANNEL_MODES { \
+    .pair_01 = PAIR_MODE_INDEPENDENT, \
+    .pair_23 = PAIR_MODE_INDEPENDENT, \
+    .pair_45 = PAIR_MODE_INDEPENDENT, \
+    .pair_67 = PAIR_MODE_INDEPENDENT, \
+};
 
 
 extern const max22200_ch_cfg_t s_board_valves[MAX22200_CHANNELS + MAX22200_ADDR_CH0];

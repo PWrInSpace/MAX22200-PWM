@@ -10,7 +10,7 @@ SemaphoreHandle_t mutex;
 
 
 const max22200_ch_cfg_t s_board_valves[MAX22200_CHANNELS + MAX22200_ADDR_CH0] = BOARD_VALVES_INIT;
-
+const MAX22200_board_config_t channel_mode_setup;
 
 static void status_channel_mode_setup(uint32_t *status_val, MAX22200_board_config_t *config);
 

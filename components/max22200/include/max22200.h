@@ -46,5 +46,7 @@ esp_err_t max22200_change_channel_settings(uint8_t channel, uint8_t hit, uint8_t
 MAX22200_Status_flags_t max22200_status_flag_read(bool log_flag_states);
 MAX22200_Channel_flags_t max22200_diagnose_channel(uint8_t channel);
 MAX22200_Fault_flags_t max22200_get_all_fault_flags();
+esp_err_t max22200_open_channel(uint8_t channel);
+esp_err_t max22200_close_channel(uint8_t channel);
 
 #endif //MAX22200_H
