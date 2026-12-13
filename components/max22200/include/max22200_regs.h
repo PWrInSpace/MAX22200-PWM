@@ -167,19 +167,6 @@
 #define MAX22200_DPM_IPTH_POS       0
 #define MAX22200_DPM_IPTH_MASK      0x0F
 
-/* Jednolita numeracja kanałów 0..7 */
-typedef enum {
-    MAX22200_CH0 = 0,
-    MAX22200_CH1,
-    MAX22200_CH2,
-    MAX22200_CH3,
-    MAX22200_CH4,
-    MAX22200_CH5,
-    MAX22200_CH6,
-    MAX22200_CH7,
-    MAX22200_CH_MAX
-} max22200_ch_t;
-
 typedef enum {
     MAX22200_EMPTY = 0, //Nic nie jest podłączone
     MAX22200_VALVE_NC = 1, //Zawór normalnie zamknięty (prąd otwiera)
@@ -216,6 +203,7 @@ typedef struct {
     uint8_t  hold_percent;     /* Prąd/wypełnienie podtrzymania: 0..100% */
     uint16_t hit_time_ms;      /* Czas fazy HIT w ms (ignorowane gdy continuous_hit = true) */
 
+    bool use_trig_pin;         /* true = kanał sterowany przez fizyczny pin TRIGx*/
     bool continuous_hit;       /* true = ciągły HIT (HIT_T = 255) */
     bool half_full_scale;      /* true = zakres 0.5 x IFS (HFS = 1) */
     bool disable_src;          /* false = łagodzenie zboczy włączone (zalecane) */
@@ -224,5 +212,17 @@ typedef struct {
     bool enable_hhf;           /* true = kontrola osiągnięcia prądu HIT */
 } max22200_ch_cfg_t;
 
+typedef enum {
+    PAIR_MODE_INDEPENDENT = 0,
+    PAIR_MODE_PARALLEL = 1,
+    PAIR_MODE_FULL_BRIDGE = 2
+} channel_pair_mode_t;
+
+typedef struct {
+    channel_pair_mode_t pair_01; // Konfiguracja kanałów 0 i 1
+    channel_pair_mode_t pair_23; // Konfiguracja kanałów 2 i 3
+    channel_pair_mode_t pair_45; // Konfiguracja kanałów 4 i 5
+    channel_pair_mode_t pair_67; // Konfiguracja kanałów 6 i 7
+} MAX22200_board_config_t;
 
 #endif //MAX22200_REGS_H

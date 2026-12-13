@@ -8,7 +8,38 @@
 spi_device_handle_t spi_handle = NULL;
 SemaphoreHandle_t mutex;
 
+
+const max22200_ch_cfg_t s_board_valves[MAX22200_CHANNELS + MAX22200_ADDR_CH0] = BOARD_VALVES_INIT;
+
+
 static void status_channel_mode_setup(uint32_t *status_val, MAX22200_board_config_t *config);
+
+static uint8_t percent_to_8bit(uint8_t percent_val) {
+    if (percent_val >= 100U) {
+        return 255U;
+    }
+    return (uint8_t)(((uint32_t)percent_val * 255U) / 100U);
+}
+
+static uint8_t get_hit_time(uint16_t hit_ms, uint8_t freq_value) {
+    if (freq_value > 3U) {
+        ESP_LOGE("BLAD", "Nieprawidlowe freq_value (%u), dopuszczalne 0..3", freq_value);
+        return 0;
+    }
+    uint32_t status_val;
+    if (max22200_read_32bit(MAX22200_ADDR_STATUS, &status_val) != ESP_OK) {
+        ESP_LOGE("BLAD", "Blad odczytu STATUS przy obliczaniu HIT_T");
+        return 0;
+    }
+    uint8_t freq_divider = 4 - freq_value;
+    uint16_t f_main_khz = (status_val & ((uint32_t)MAX22200_FREQM << MAX22200_STATUS_M_POS)) ? 80 : 100;
+    uint16_t value = hit_ms*f_main_khz/(40*freq_divider);
+    if(value >= 255) {
+        ESP_LOGI("INFO", "Podany czas hit (%u) jest zbyt dlugi, podano najdluzszy mozliwy czas nieciaglego hitu", hit_ms);
+        return 254;
+    }
+    return (uint8_t)value;
+}
 
 esp_err_t max22200_init_hardware(void) {
     mutex = xSemaphoreCreateMutex();
@@ -97,7 +128,7 @@ esp_err_t max22200_init_procedure(void) {
     max22200_write_32bit(MAX22200_ADDR_STATUS, active_cfg);
 
     max22200_read_32bit(MAX22200_ADDR_STATUS, &status_val);
-    ESP_LOGI("STATUS", "Po aktywacji: 0x%08lX", status_val); // Powinno być 0x00040001
+    ESP_LOGI("STATUS", "Po aktywacji: 0x%08lX", status_val);
 
     // 2. Drugi odczyt — sprawdzamy, czy UVM zniknęło (czy VM >= 4.5V jest podłączone)
     max22200_read_32bit(MAX22200_ADDR_STATUS, &status_val);
@@ -121,35 +152,35 @@ esp_err_t max22200_init_procedure(void) {
     }
 
     //ustawic sensowne wartosci, takie jakie beda potrzebne
-    ret = channel_setup(MAX22200_ADDR_CH0, 0, 7, 1, 127, 255, 1, 0, 3, 1, 0, 0, 0);
+    ret = channel_setup(MAX22200_ADDR_CH0);
     if(ret != ESP_OK) {
         return ret;
     }
-    ret = channel_setup(MAX22200_ADDR_CH1, 0, 0, 0, 127, 255, 0, 0, 0, 1, 1, 0, 0);
+    ret = channel_setup(MAX22200_ADDR_CH1);
     if(ret != ESP_OK) {
         return ret;
     }
-    ret = channel_setup(MAX22200_ADDR_CH2, 0, 127, 1, 127, 255, 1, 0, 3, 1, 0, 0, 0);
+    ret = channel_setup(MAX22200_ADDR_CH2);
     if(ret != ESP_OK) {
         return ret;
     }
-    ret = channel_setup(MAX22200_ADDR_CH3, 1, 12, 1, 127, 255, 1, 0, 3, 1, 0, 0, 0);
+    ret = channel_setup(MAX22200_ADDR_CH3);
     if(ret != ESP_OK) {
         return ret;
     }
-    ret = channel_setup(MAX22200_ADDR_CH4, 0, 127, 1, 127, 255, 1, 0, 3, 1, 0, 0, 0);
+    ret = channel_setup(MAX22200_ADDR_CH4);
     if(ret != ESP_OK) {
         return ret;
     }
-    ret = channel_setup(MAX22200_ADDR_CH5, 1, 17, 1, 127, 255, 1, 0, 3, 1, 0, 0, 0);
+    ret = channel_setup(MAX22200_ADDR_CH5);
     if(ret != ESP_OK) {
         return ret;
     }
-    ret = channel_setup(MAX22200_ADDR_CH6, 0, 127, 1, 127, 255, 1, 0, 3, 1, 0, 0, 0);
+    ret = channel_setup(MAX22200_ADDR_CH6);
     if(ret != ESP_OK) {
         return ret;
     }
-    ret = channel_setup(MAX22200_ADDR_CH7, 1, 127, 1, 127, 255, 1, 0, 3, 1, 0, 0, 0);
+    ret = channel_setup(MAX22200_ADDR_CH7);
     if(ret != ESP_OK) {
         return ret;
     }
@@ -175,12 +206,19 @@ esp_err_t max22200_init_procedure(void) {
 
 }
 //hfs: 1 - half full scale, 0 - full scale; 
-esp_err_t channel_setup(uint8_t channel, bool hfs, uint8_t hold, bool trig_spi, uint8_t hit, uint8_t hit_time, bool current_or_voltage, bool high_or_low_side, uint8_t frequency, bool src_enable, bool ol_enable, bool dpm_enable, bool hhf_enable) {
-    if(channel > 8 || channel == 0) {
+esp_err_t channel_setup(uint8_t channel) {
+    if(channel > MAX22200_CHANNELS || channel == MAX22200_ADDR_STATUS) {
         return ESP_ERR_INVALID_ARG;
     }
-    uint32_t setup_val = (MAX22200_HFS_MASK & hfs) << MAX22200_HFS_POS | (MAX22200_HOLD_MASK & hold) << MAX22200_HOLD_POS | (MAX22200_TRGNSP_IO_MASK & trig_spi) << MAX22200_TRGNSP_IO_POS | (MAX22200_HIT_MASK & hit) << MAX22200_HIT_POS | (MAX22200_HIT_T_MASK & hit_time) << MAX22200_HIT_T_POS | (MAX22200_VDRNCDR_MASK & current_or_voltage) << MAX22200_VDRNCDR_POS | (MAX22200_HSNLS_MASK & high_or_low_side) << MAX22200_HSNLS_POS | (MAX22200_FREQ_CFG_MASK & frequency) << MAX22200_FREQ_CFG_POS | (MAX22200_SRC_MASK & src_enable) << MAX22200_SRC_POS | (MAX22200_OL_EN_MASK & ol_enable) << MAX22200_OL_EN_POS | (MAX22200_DPM_EN_MASK & dpm_enable) << MAX22200_DPM_EN_POS | (MAX22200_HHF_EN_MASK & hhf_enable) << MAX22200_HHF_EN_POS;
-
+    uint32_t setup_val;
+    if(s_board_valves[channel].type == MAX22200_EMPTY) {
+        setup_val = 0;
+    } else {
+        setup_val = (MAX22200_HFS_MASK & s_board_valves[channel].half_full_scale) << MAX22200_HFS_POS | (MAX22200_HOLD_MASK & percent_to_8bit(s_board_valves[channel].hold_percent)) << MAX22200_HOLD_POS | (MAX22200_TRGNSP_IO_MASK & s_board_valves[channel].use_trig_pin) << MAX22200_TRGNSP_IO_POS | (MAX22200_HIT_MASK & percent_to_8bit(s_board_valves[channel].hit_percent)) << MAX22200_HIT_POS | 
+        (MAX22200_HIT_T_MASK & get_hit_time(s_board_valves[channel].hit_time_ms, s_board_valves[channel].freq)) << MAX22200_HIT_T_POS | (MAX22200_VDRNCDR_MASK & s_board_valves[channel].drive_mode) << MAX22200_VDRNCDR_POS | (MAX22200_HSNLS_MASK & s_board_valves[channel].side_mode) << MAX22200_HSNLS_POS | 
+        (MAX22200_FREQ_CFG_MASK & s_board_valves[channel].freq) << MAX22200_FREQ_CFG_POS | (MAX22200_SRC_MASK & !s_board_valves[channel].disable_src) << MAX22200_SRC_POS | (MAX22200_OL_EN_MASK & !s_board_valves[channel].disable_ol) << MAX22200_OL_EN_POS | 
+        (MAX22200_DPM_EN_MASK & s_board_valves[channel].enable_dpm) << MAX22200_DPM_EN_POS | (MAX22200_HHF_EN_MASK & s_board_valves[channel].enable_hhf) << MAX22200_HHF_EN_POS;
+    }
     esp_err_t ret = max22200_write_32bit(channel, setup_val);
     ESP_LOGI("TEST", "wpisano wartość: 0x%X", setup_val);
     uint32_t read_value;
@@ -203,6 +241,10 @@ static void status_channel_mode_setup(uint32_t *status_val, MAX22200_board_confi
 
 
 esp_err_t max22200_test_channel(uint8_t channel, uint8_t number_of_tests) {
+    if(s_board_valves[channel].type != MAX22200_EMPTY) {
+        ESP_LOGW("UWAGA", "na kanal jest podlaczone urzadzenie, zablokowano testy");
+        return ESP_OK;
+    }
     uint32_t test_pattern;
     uint32_t read_value;
     uint8_t succesful_tests = 0;
