@@ -12,13 +12,10 @@ void app_main(void) {
         uint32_t status_val;
         max22200_read_32bit(MAX22200_ADDR_STATUS, &status_val);
         ESP_LOGI("INFO", "0x%X", status_val);
-        max22200_set_channel_state(MAX22200_ADDR_CH1, 1);
+        max22200_open_channel(MAX22200_ADDR_CH1);
         vTaskDelay(pdMS_TO_TICKS(2000));
-        max22200_read_32bit(MAX22200_ADDR_STATUS, &status_val);
-        ESP_LOGI("INFO", "status 0x%X", status_val);
-        max22200_read_32bit(MAX22200_ADDR_CH1, &status_val);
-        ESP_LOGI("INFO", "channel 0x%X", status_val);
+        max22200_diagnose_channel(MAX22200_ADDR_CH1);
         vTaskDelay(pdMS_TO_TICKS(3000));
-        max22200_set_channel_state(MAX22200_ADDR_CH1, 0);
+        max22200_close_channel(MAX22200_ADDR_CH1);
     }
 }

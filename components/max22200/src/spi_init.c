@@ -10,9 +10,24 @@ SemaphoreHandle_t mutex;
 
 
 const max22200_ch_cfg_t s_board_valves[MAX22200_CHANNELS + MAX22200_ADDR_CH0] = BOARD_VALVES_INIT;
-const MAX22200_board_config_t channel_mode_setup;
+const MAX22200_board_config_t channel_mode_setup = CHANNEL_MODES;
+const max22200_dpm_cfg_t s_board_dpm_cfg = BOARD_DPM_CFG_INIT;
 
-static void status_channel_mode_setup(uint32_t *status_val, MAX22200_board_config_t *config);
+static void status_channel_mode_setup(uint32_t *status_val);
+
+static esp_err_t max22200_configure_dpm() {
+    if (s_board_dpm_cfg.start_current_thresh > 15U || s_board_dpm_cfg.debounce_cycles > 15U) {
+        ESP_LOGE("MAX22200", "CFG_DPM: start_current_thresh i debounce_cycles musza miescic sie w 0..15");
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    uint32_t reg_val = 0U;
+    reg_val |= ((uint32_t)(s_board_dpm_cfg.start_current_thresh & 0x0FU)) << MAX22200_CFG_DPM_ISTART_POS;
+    reg_val |= ((uint32_t)(s_board_dpm_cfg.debounce_cycles      & 0x0FU)) << MAX22200_CFG_DPM_TDEB_POS;
+    reg_val |= ((uint32_t)(s_board_dpm_cfg.current_dip_thresh   & 0xFFU)) << MAX22200_CFG_DPM_IPTH_POS;
+
+    return max22200_write_32bit(MAX22200_ADDR_CFG_DPM, reg_val);
+}
 
 static uint8_t percent_to_8bit(uint8_t percent_val) {
     if (percent_val >= 100U) {
@@ -137,12 +152,7 @@ esp_err_t max22200_init_procedure(void) {
         return ESP_ERR_INVALID_STATE;
     }
 
-    MAX22200_board_config_t channel_mode_setup;
-    channel_mode_setup.pair_01 = PAIR_MODE_INDEPENDENT;
-    channel_mode_setup.pair_23 = PAIR_MODE_INDEPENDENT;
-    channel_mode_setup.pair_45 = PAIR_MODE_INDEPENDENT;
-    channel_mode_setup.pair_67 = PAIR_MODE_INDEPENDENT; //67
-    status_channel_mode_setup(&status_val, &channel_mode_setup);
+    status_channel_mode_setup(&status_val);
 
     status_val = MAX22200_STATUS_ACTIVE;
     ret = max22200_write_32bit(MAX22200_ADDR_STATUS, status_val);
@@ -151,7 +161,10 @@ esp_err_t max22200_init_procedure(void) {
         return ret;
     }
 
-    //ustawic sensowne wartosci, takie jakie beda potrzebne
+    ret = max22200_configure_dpm();
+    if(ret != ESP_OK) {
+        return ret;
+    }
     ret = channel_setup(MAX22200_ADDR_CH0);
     if(ret != ESP_OK) {
         return ret;
@@ -205,7 +218,7 @@ esp_err_t max22200_init_procedure(void) {
     return ret;
 
 }
-//hfs: 1 - half full scale, 0 - full scale; 
+
 esp_err_t channel_setup(uint8_t channel) {
     if(channel > MAX22200_CHANNELS || channel == MAX22200_ADDR_STATUS) {
         return ESP_ERR_INVALID_ARG;
@@ -217,7 +230,7 @@ esp_err_t channel_setup(uint8_t channel) {
         setup_val = (MAX22200_HFS_MASK & s_board_valves[channel].half_full_scale) << MAX22200_HFS_POS | (MAX22200_HOLD_MASK & percent_to_8bit(s_board_valves[channel].hold_percent)) << MAX22200_HOLD_POS | (MAX22200_TRGNSP_IO_MASK & s_board_valves[channel].use_trig_pin) << MAX22200_TRGNSP_IO_POS | (MAX22200_HIT_MASK & percent_to_8bit(s_board_valves[channel].hit_percent)) << MAX22200_HIT_POS | 
         (MAX22200_HIT_T_MASK & get_hit_time(s_board_valves[channel].hit_time_ms, s_board_valves[channel].freq)) << MAX22200_HIT_T_POS | (MAX22200_VDRNCDR_MASK & s_board_valves[channel].drive_mode) << MAX22200_VDRNCDR_POS | (MAX22200_HSNLS_MASK & s_board_valves[channel].side_mode) << MAX22200_HSNLS_POS | 
         (MAX22200_FREQ_CFG_MASK & s_board_valves[channel].freq) << MAX22200_FREQ_CFG_POS | (MAX22200_SRC_MASK & !s_board_valves[channel].disable_src) << MAX22200_SRC_POS | (MAX22200_OL_EN_MASK & !s_board_valves[channel].disable_ol) << MAX22200_OL_EN_POS | 
-        (MAX22200_DPM_EN_MASK & s_board_valves[channel].enable_dpm) << MAX22200_DPM_EN_POS | (MAX22200_HHF_EN_MASK & s_board_valves[channel].enable_hhf) << MAX22200_HHF_EN_POS;
+        (MAX22200_DPM_EN_MASK & !(s_board_valves[channel].disable_dpm)) << MAX22200_DPM_EN_POS | (MAX22200_HHF_EN_MASK & !(s_board_valves[channel].disable_hhf)) << MAX22200_HHF_EN_POS;
     }
     esp_err_t ret = max22200_write_32bit(channel, setup_val);
     ESP_LOGI("TEST", "wpisano wartość: 0x%X", setup_val);
@@ -232,11 +245,11 @@ esp_err_t channel_setup(uint8_t channel) {
     return ret;
 }
 
-static void status_channel_mode_setup(uint32_t *status_val, MAX22200_board_config_t *config) {
-    *status_val |= ((config->pair_01 & 0x03) << 8);
-    *status_val |= ((config->pair_23 & 0x03) << 10);
-    *status_val |= ((config->pair_45 & 0x03) << 12);
-    *status_val |= ((config->pair_67 & 0x03) << 14);
+static void status_channel_mode_setup(uint32_t *status_val) {
+    *status_val |= ((channel_mode_setup.pair_01 & 0x03) << 8);
+    *status_val |= ((channel_mode_setup.pair_23 & 0x03) << 10);
+    *status_val |= ((channel_mode_setup.pair_45 & 0x03) << 12);
+    *status_val |= ((channel_mode_setup.pair_67 & 0x03) << 14);
 }
 
 

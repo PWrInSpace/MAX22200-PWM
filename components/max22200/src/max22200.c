@@ -375,7 +375,7 @@ MAX22200_Fault_flags_t max22200_get_all_fault_flags() {
     return flags;
 }
 
-esp_err_t max2200_open_channel(uint8_t channel_addr) {    
+esp_err_t max22200_open_channel(uint8_t channel_addr) {    
     if(channel_addr > MAX22200_ADDR_CH7 || channel_addr < MAX22200_ADDR_CH0) {
         ESP_LOGE("BLAD", "bledny kanal");
         return ESP_ERR_INVALID_ARG;
@@ -398,7 +398,7 @@ esp_err_t max2200_open_channel(uint8_t channel_addr) {
     return max22200_set_channel_state(channel + MAX22200_ADDR_CH0, s_board_valves[channel + MAX22200_ADDR_CH0].type%2);
 }
 
-esp_err_t max2200_close_channel(uint8_t channel_addr) {
+esp_err_t max22200_close_channel(uint8_t channel_addr) {
     if(channel_addr > MAX22200_ADDR_CH7 || channel_addr < MAX22200_ADDR_CH0) {
         ESP_LOGE("BLAD", "bledny kanal");
         return ESP_ERR_INVALID_ARG;

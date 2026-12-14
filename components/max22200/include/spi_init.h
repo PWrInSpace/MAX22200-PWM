@@ -28,7 +28,7 @@
         .freq = MAX22200_FREQ_DIV_4, \
         .hit_percent  = 100, \
         .hold_percent = 45, \
-        .hit_time_ms  = 80, \
+        .hit_time_ms  = 1000, \
     }, \
 };
 
@@ -48,6 +48,14 @@
     .pair_67 = PAIR_MODE_INDEPENDENT, \
 };
 
+/* Domyślna kalibracja DPM dla cewek zaworów */
+#define BOARD_DPM_CFG_INIT { \
+    .start_current_thresh = 4U,    /* Próg startowy: 25% prądu HIT */ \
+    .debounce_cycles      = 4U,    /* Filtracja: 4 okresy PWM */ \
+    .current_dip_thresh   = 0x15U, /* Wymagany spadek prądu (~8% zakresu I_FS) */ \
+}
+
+extern const max22200_dpm_cfg_t s_board_dpm_cfg;
 
 extern const max22200_ch_cfg_t s_board_valves[MAX22200_CHANNELS + MAX22200_ADDR_CH0];
 

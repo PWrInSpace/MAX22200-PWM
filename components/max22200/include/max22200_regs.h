@@ -208,8 +208,8 @@ typedef struct {
     bool half_full_scale;      /* true = zakres 0.5 x IFS (HFS = 1) */
     bool disable_src;          /* false = łagodzenie zboczy włączone (zalecane) */
     bool disable_ol;           /* false = detekcja otwartego obwodu włączona dla NC/NO */
-    bool enable_dpm;           /* true = detekcja ruchu rdzenia (wymaga kalibracji CFG_DPM) */
-    bool enable_hhf;           /* true = kontrola osiągnięcia prądu HIT */
+    bool disable_dpm;           /* false = detekcja ruchu rdzenia (wymaga kalibracji CFG_DPM) */
+    bool disable_hhf;           /* false = kontrola osiągnięcia prądu HIT */
 } max22200_ch_cfg_t;
 
 typedef enum {
@@ -224,5 +224,50 @@ typedef struct {
     channel_pair_mode_t pair_45; // Konfiguracja kanałów 4 i 5
     channel_pair_mode_t pair_67; // Konfiguracja kanałów 6 i 7
 } MAX22200_board_config_t;
+
+/* Pozycje pól bitowych w rejestrze CFG_DPM (0x0A) */
+#define MAX22200_CFG_DPM_ISTART_POS  12U
+#define MAX22200_CFG_DPM_TDEB_POS    8U
+#define MAX22200_CFG_DPM_IPTH_POS    0U
+
+/**
+ * @brief Konfiguracja globalnych progów detekcji ruchu rdzenia (DPM) — rejestr CFG_DPM (0x0A).
+ *        Parametry są wspólne dla wszystkich 8 kanałów pracujących w trybie prądowym (CDR).
+ */
+typedef struct {
+    /**
+     * @brief Próg prądu startowego DPM_ISTART (zakres: 0..15, bity 15:12).
+     *
+     * Określa poziom prądu (wielokrotność 1/16 prądu HIT, czyli krok co 6,25% I_HIT),
+     * po przekroczeniu którego układ zaczyna szukać załamania prądu wywołanego ruchem rdzenia.
+     * - Wyższa wartość: ignoruje początkową fazę narastania prądu i zakłócenia na starcie.
+     * - Zbyt wysoka wartość: układ może przegapić ruch, jeśli lekki rdzeń rusza bardzo wcześnie.
+     * - Punkt startowy: 4 (czyli 4/16 = 25% prądu HIT).
+     */
+    uint8_t start_current_thresh;
+
+    /**
+     * @brief Czas filtracji / debounce DPM_TDEB (zakres: 0..15, bity 11:8).
+     *
+     * Minimalny czas trwania spadku prądu (wyrażony w liczbie okresów kluczowania PWM),
+     * aby układ uznał go za faktyczny ruch rdzenia, a nie chwilowe tętnienie od PWM.
+     * - Wyższa wartość: większa odporność na szumy i tętnienia cewki.
+     * - Zbyt wysoka wartość: bardzo szybki przeskok małego rdzenia może zostać odfiltrowany.
+     * - Punkt startowy: 4 (4 okresy PWM).
+     */
+    uint8_t debounce_cycles;
+
+    /**
+     * @brief Próg głębokości spadku prądu DPM_IPTH (zakres: 0..255, bity 7:0).
+     *
+     * Minimalna wartość spadku prądu (delta I) wywołanego siłą przeciwelektromotoryczną
+     * poruszającego się rdzenia (1 krok = I_FS / 256, lub I_FS / 512 gdy HFS = 1).
+     * - Wyższa wartość: wymagany głębszy "dołek" prądu (mniejsza czułość, brak fałszywych OK).
+     * - Niższa wartość: większa czułość dla zaworów o małym skoku rdzenia.
+     * - Uwaga: wartość 0 całkowicie wyłącza próg (flaga błędu DPM zawsze wynosi 0).
+     * - Punkt startowy: 16..32 (0x10..0x20).
+     */
+    uint8_t current_dip_thresh;
+} max22200_dpm_cfg_t;
 
 #endif //MAX22200_REGS_H
